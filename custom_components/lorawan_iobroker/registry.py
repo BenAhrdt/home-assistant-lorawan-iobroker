@@ -43,6 +43,19 @@ class SourceConfig:
     periodic_interval_minutes: int = DEFAULT_PERIODIC_INTERVAL_MINUTES
 
 
+def _device_entries(device_registry: dr.DeviceRegistry) -> list[dr.DeviceEntry]:
+    """Return device entries through the current registry API.
+
+    ``DeviceRegistry.devices`` is a deprecated mapping view in current Home
+    Assistant releases. Iteration is retained as a compatibility fallback for
+    older cores that predate ``async_get_devices``.
+    """
+    async_get_devices = getattr(device_registry, "async_get_devices", None)
+    if async_get_devices is not None:
+        return list(async_get_devices())
+    return list(device_registry)
+
+
 def source_configs(hass: HomeAssistant) -> list[SourceConfig]:
     configs: list[SourceConfig] = []
     for entry in hass.config_entries.async_entries(DOMAIN):
@@ -297,10 +310,11 @@ def integration_payload(hass: HomeAssistant) -> dict[str, Any]:
     for entity in entity_registry.entities.values():
         if entity.device_id is not None:
             entities_by_device.setdefault(entity.device_id, []).append(entity)
+    device_entries = _device_entries(device_registry)
 
     for source in configs:
         devices = []
-        for device in device_registry.devices.values():
+        for device in device_entries:
             entities = entities_by_device.get(device.id, [])
             if not entities:
                 continue

@@ -7,6 +7,12 @@ Custom integration for visualising and controlling Home Assistant MQTT devices e
 
 The integration reads devices and entities already discovered by Home Assistant's MQTT integration, groups them by their configured ioBroker LoRaWAN source, and provides a sidebar panel for diagnostics and control. It does not establish a separate MQTT connection.
 
+Bridge synchronization runs through one bounded background worker per
+configuration entry. Startup does not wait for the initial MQTT transfer; work
+is held until Home Assistant and MQTT are ready, retried with bounded backoff,
+and synchronized again after a broker reconnect. Existing topics, payloads,
+labels, and ioBroker commands are unchanged.
+
 ## Requirements
 
 - Home Assistant 2024.6.0 or newer
@@ -72,6 +78,9 @@ To remove the integration, first delete all ioBroker LoRaWAN Bridge entries unde
 - **No LoRaWAN source is offered:** Verify that MQTT is configured and that a device named or identified as `lorawan.<number>` exists.
 - **No entities appear:** Apply the configured label, `ToIob` by default, to the relevant entity or device.
 - **Commands do not reach ioBroker:** Check the MQTT broker connection, bridge automations, source number, and generated topic prefix.
+- **The broker was temporarily unavailable:** The bridge queues a bounded
+  synchronization request and retries after MQTT reconnects. A manual publish
+  from the sidebar can be used after the broker is available.
 - **The panel is missing after installation:** Restart Home Assistant and clear the browser cache.
 
 Enable debug logging when reporting a problem:
@@ -93,6 +102,13 @@ Please report reproducible problems in the [GitHub issue tracker](https://github
 ## Changelog
 
 Release notes and the complete change history are available in the [changelog](CHANGELOG.md).
+
+## Compatibility testing
+
+The repository includes isolated regression tests plus a Home Assistant API
+contract test. GitHub Actions runs the complete suite against the current
+stable Core and automatically tests the next available beta or release
+candidate when Home Assistant publishes one.
 
 ## License
 

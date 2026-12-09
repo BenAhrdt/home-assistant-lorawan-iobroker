@@ -24,9 +24,9 @@ LOGGER = logging.getLogger(__name__)
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data.setdefault(DOMAIN, {})
     await _async_register_once(hass)
-    unloaders = await async_setup_bridge(hass, entry)
-    unloaders.append(entry.add_update_listener(_async_options_updated))
-    hass.data[DOMAIN][entry.entry_id] = unloaders
+    runtime = await async_setup_bridge(hass, entry)
+    runtime.add_unloader(entry.add_update_listener(_async_options_updated))
+    hass.data[DOMAIN][entry.entry_id] = runtime
     return True
 
 
@@ -35,9 +35,9 @@ async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> Non
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    unloaders = hass.data.get(DOMAIN, {}).pop(entry.entry_id, [])
-    for unload in unloaders:
-        unload()
+    runtime = hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
+    if runtime is not None:
+        await runtime.async_unload()
     if not hass.config_entries.async_entries(DOMAIN):
         if hasattr(frontend, "async_remove_panel"):
             frontend.async_remove_panel(hass, PANEL_URL)

@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.2.2] - 2026-12-09
+
+### Fixed
+
+- Moved initial and periodic MQTT synchronization out of config-entry setup into
+  a bounded, serialized background worker per integration entry.
+- Coalesced full-sync requests, queued state snapshots with a bounded fallback,
+  and preserved repeated state changes without creating one publish task per
+  event.
+- Delayed work until Home Assistant is started, paused publishing while MQTT is
+  disconnected, retried transient broker failures with bounded backoff, and
+  synchronized device IDs after MQTT reconnects.
+- Made MQTT command and notification setup/unload resilient to delayed broker
+  availability and removed deprecated device-registry mapping access.
+- Added Core API compatibility tests and CI checks against the current stable
+  Home Assistant release and the next available beta/RC release.
+
 ## [0.2.1] - 2026-10-19
 
 ### Security

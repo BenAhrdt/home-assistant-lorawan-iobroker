@@ -25,11 +25,15 @@ class RegistryTests(unittest.TestCase):
             return {'name': device.id, 'entity_count': len(group)}
 
         ns = load_nodes('registry.py', {'integration_payload'}, {
-            'dr': SimpleNamespace(async_get=lambda _: SimpleNamespace(devices=devices)),
+            'dr': SimpleNamespace(async_get=lambda _: SimpleNamespace(
+                devices=devices,
+                async_get_devices=lambda: list(devices.values()),
+            )),
             'er': SimpleNamespace(async_get=lambda _: SimpleNamespace(entities=entities)),
             'source_configs': lambda _: sources,
             '_matches_source': lambda *args: True,
             '_device_payload': device_payload,
+            '_device_entries': lambda registry: registry.async_get_devices(),
         })
         result = ns['integration_payload'](None)
         entities.values.assert_called_once_with()

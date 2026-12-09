@@ -1,0 +1,111 @@
+name: Home Assistant compatibility
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "30 0 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  resolve-versions:
+    runs-on: ubuntu-latest
+    outputs:
+      stable: ${{ steps.versions.outputs.stable }}
+      beta: ${{ steps.versions.outputs.beta }}
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - name: Resolve current stable and next beta/RC
+        id: versions
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import re
+          from urllib.request import urlopen
+
+          with urlopen("https://pypi.org/pypi/homeassistant/json", timeout=30) as response:
+              releases = json.load(response)["releases"]
+          pattern = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:(b|rc)(\d+))?$")
+
+          def key(version):
+              match = pattern.fullmatch(version)
+              if match is None:
+                  return None
+              major, minor, patch, pre, number = match.groups()
+              return (
+                  int(major),
+                  int(minor),
+                  int(patch),
+                  2 if pre is None else (0 if pre == "b" else 1),
+                  int(number or 0),
+              )
+
+          stable = max(
+              (
+                  version
+                  for version in releases
+                  if key(version) and "b" not in version and "rc" not in version
+              ),
+              key=lambda version: key(version),
+          )
+          stable_key = key(stable)
+          beta_candidates = [
+              version
+              for version in releases
+              if (parsed := key(version))
+              and ("b" in version or "rc" in version)
+              and parsed > stable_key
+          ]
+          beta = max(beta_candidates, key=lambda version: key(version), default="")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"stable={stable}\n")
+              output.write(f"beta={beta}\n")
+          print(f"stable={stable}")
+          print(f"beta={beta or 'not published yet'}")
+          PY
+
+  stable:
+    needs: resolve-versions
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - name: Install Home Assistant stable
+        run: python -m pip install --upgrade "homeassistant==${{ needs.resolve-versions.outputs.stable }}"
+      - name: Run compatibility and regression tests
+        run: python -m unittest discover -s tests -p 'test*.py'
+
+  beta:
+    needs: resolve-versions
+    if: needs.resolve-versions.outputs.beta != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - name: Install Home Assistant beta/RC
+        run: python -m pip install --upgrade "homeassistant==${{ needs.resolve-versions.outputs.beta }}"
+      - name: Run compatibility and regression tests
+        run: python -m unittest discover -s tests -p 'test*.py'
+
+  beta-not-published:
+    needs: resolve-versions
+    if: needs.resolve-versions.outputs.beta == ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report that the next beta/RC is not published yet
+        run: echo "No Home Assistant beta/RC newer than ${{ needs.resolve-versions.outputs.stable }} is available on PyPI yet."

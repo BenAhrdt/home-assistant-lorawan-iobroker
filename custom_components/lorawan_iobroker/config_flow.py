@@ -19,7 +19,7 @@ from .const import (
     DEFAULT_SOURCE,
     DOMAIN,
 )
-from .registry import _device_identifiers, normalize
+from .registry import _device_entries, _device_identifiers, normalize
 
 
 class LoRaWANIobrokerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -226,7 +226,7 @@ def _source_device_options(hass) -> dict[str, dict[str, str]]:
     device_registry = dr.async_get(hass)
     devices: dict[str, dict[str, str]] = {}
 
-    for device in device_registry.devices.values():
+    for device in _device_entries(device_registry):
         source = _source_from_device(device)
         if source is None:
             continue
