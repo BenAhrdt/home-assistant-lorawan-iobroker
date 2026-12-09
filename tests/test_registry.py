@@ -7,6 +7,29 @@ from test_security import load_nodes
 
 
 class RegistryTests(unittest.TestCase):
+    def test_device_config_entry_ids_uses_current_api(self):
+        ns = load_nodes('registry.py', {'_device_config_entry_ids'}, {})
+
+        device = SimpleNamespace(
+            config_entry_id='current-entry',
+            config_entries={'legacy-entry'},
+        )
+
+        self.assertEqual(
+            ns['_device_config_entry_ids'](device),
+            ('current-entry',),
+        )
+
+    def test_device_config_entry_ids_supports_legacy_api(self):
+        ns = load_nodes('registry.py', {'_device_config_entry_ids'}, {})
+
+        device = SimpleNamespace(config_entries={'legacy-a', 'legacy-b'})
+
+        self.assertEqual(
+            set(ns['_device_config_entry_ids'](device)),
+            {'legacy-a', 'legacy-b'},
+        )
+
     def test_device_entries_iterates_current_registry_collection(self):
         entries = [SimpleNamespace(id='a'), SimpleNamespace(id='b')]
         ns = load_nodes('registry.py', {'_device_entries'}, {'Mapping': Mapping})

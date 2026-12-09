@@ -97,6 +97,14 @@ def _entry_domain(hass: HomeAssistant, entry_id: str) -> str | None:
     return entry.domain if entry else None
 
 
+def _device_config_entry_ids(device: dr.DeviceEntry) -> tuple[str, ...]:
+    """Return config entry IDs using the current or legacy device API."""
+    config_entry_id = getattr(device, "config_entry_id", None)
+    if config_entry_id:
+        return (config_entry_id,)
+    return tuple(getattr(device, "config_entries", ()))
+
+
 def _label_names(hass: HomeAssistant, label_ids: set[str]) -> set[str]:
     try:
         from homeassistant.helpers import label_registry as lr
@@ -157,14 +165,17 @@ def _device_connections(device: dr.DeviceEntry) -> list[str]:
 
 
 def _is_mqtt_device(hass: HomeAssistant, device: dr.DeviceEntry) -> bool:
-    return any(_entry_domain(hass, entry_id) == "mqtt" for entry_id in device.config_entries)
+    return any(
+        _entry_domain(hass, entry_id) == "mqtt"
+        for entry_id in _device_config_entry_ids(device)
+    )
 
 
 def _device_integrations(hass: HomeAssistant, device: dr.DeviceEntry) -> list[str]:
     return sorted(
         {
             domain
-            for entry_id in device.config_entries
+            for entry_id in _device_config_entry_ids(device)
             if (domain := _entry_domain(hass, entry_id)) is not None
         }
     )
@@ -351,6 +362,6 @@ def integration_payload(hass: HomeAssistant) -> dict[str, Any]:
         )
 
     return {
-        "version": "0.2.3",
+        "version": "0.2.4",
         "sources": sources_payload,
     }

@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.2.4] - 2026-12-09
+
+### Fixed
+
+- Updated device registry access to use Home Assistant's current
+  `DeviceEntry.config_entry_id` API, with a compatibility fallback for older
+  Home Assistant releases.
+
 ## [0.2.3] - 2026-12-09
 
 ### Fixed
@@ -91,6 +99,8 @@ All notable changes to this project are documented in this file.
 
 - Initial release of the ioBroker LoRaWAN Bridge integration for Home Assistant.
 
+[0.2.4]: https://github.com/BenAhrdt/home-assistant-lorawan-iobroker/compare/v0.2.3...v0.2.4
+[0.2.3]: https://github.com/BenAhrdt/home-assistant-lorawan-iobroker/compare/v0.2.2...v0.2.3
 [0.2.0]: https://github.com/BenAhrdt/home-assistant-lorawan-iobroker/compare/v0.1.4...v0.2.0
 [0.1.4]: https://github.com/BenAhrdt/home-assistant-lorawan-iobroker/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/BenAhrdt/home-assistant-lorawan-iobroker/compare/v0.1.2...v0.1.3
