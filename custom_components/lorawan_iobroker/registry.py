@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -46,10 +47,18 @@ class SourceConfig:
 def _device_entries(device_registry: dr.DeviceRegistry) -> list[dr.DeviceEntry]:
     """Return device entries through the current registry API.
 
-    ``DeviceRegistry.devices`` is a deprecated mapping view in current Home
-    Assistant releases. Iteration is retained as a compatibility fallback for
-    older cores that predate ``async_get_devices``.
+    ``DeviceRegistry.devices`` remains iterable in current Home Assistant
+    releases. Only mapping-style access to it is deprecated. Older cores used
+    a regular mapping here, so support both collection shapes without calling
+    ``async_get_devices()`` without filters (which is a lookup API and returns
+    no entries when no identifiers or connections are supplied).
     """
+    devices = getattr(device_registry, "devices", None)
+    if devices is not None:
+        if isinstance(devices, Mapping):
+            return list(devices.values())
+        return list(devices)
+
     async_get_devices = getattr(device_registry, "async_get_devices", None)
     if async_get_devices is not None:
         return list(async_get_devices())
@@ -342,6 +351,6 @@ def integration_payload(hass: HomeAssistant) -> dict[str, Any]:
         )
 
     return {
-        "version": "0.2.1",
+        "version": "0.2.3",
         "sources": sources_payload,
     }

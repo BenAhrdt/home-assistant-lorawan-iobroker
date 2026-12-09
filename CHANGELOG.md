@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.2.3] - 2026-12-09
+
+### Fixed
+
+- Fixed panel device discovery by enumerating the device registry collection
+  instead of calling `async_get_devices()` without lookup filters.
+
 ## [0.2.2] - 2026-12-09
 
 ### Fixed

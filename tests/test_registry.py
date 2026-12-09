@@ -1,4 +1,5 @@
 """Verify device grouping and the single entity traversal per request."""
+from collections.abc import Mapping
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock
@@ -6,6 +7,24 @@ from test_security import load_nodes
 
 
 class RegistryTests(unittest.TestCase):
+    def test_device_entries_iterates_current_registry_collection(self):
+        entries = [SimpleNamespace(id='a'), SimpleNamespace(id='b')]
+        ns = load_nodes('registry.py', {'_device_entries'}, {'Mapping': Mapping})
+
+        self.assertEqual(
+            ns['_device_entries'](SimpleNamespace(devices=entries)),
+            entries,
+        )
+
+    def test_device_entries_supports_legacy_mapping(self):
+        entries = {key: SimpleNamespace(id=key) for key in ('a', 'b')}
+        ns = load_nodes('registry.py', {'_device_entries'}, {'Mapping': Mapping})
+
+        self.assertEqual(
+            ns['_device_entries'](SimpleNamespace(devices=entries)),
+            list(entries.values()),
+        )
+
     def test_index_preserves_grouping_across_sources(self):
         entities = Mock()
         entities.values.return_value = [
