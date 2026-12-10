@@ -7,16 +7,19 @@ that installs the current stable Core and, when available, the next beta/RC.
 
 import asyncio
 import inspect
+import re
 import unittest
 
 
 try:
+    from homeassistant import const as ha_const
     from homeassistant.components import mqtt
     from homeassistant.components.mqtt import util as mqtt_util
     from homeassistant.config_entries import ConfigEntry, ConfigEntryState
     from homeassistant.helpers import device_registry as dr
     from homeassistant.helpers.start import async_at_started
 except ImportError as err:  # pragma: no cover - exercised when HA is absent.
+    ha_const = None
     mqtt = None
     mqtt_util = None
     ConfigEntry = None
@@ -43,14 +46,20 @@ class HomeAssistantCompatibilityTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(inspect.iscoroutinefunction(mqtt.async_subscribe))
         self.assertTrue(callable(mqtt.async_wait_for_mqtt_client))
         self.assertTrue(callable(async_at_started))
-        self.assertTrue(callable(dr.DeviceRegistry.async_get_devices))
+        self.assertTrue(callable(dr.DeviceRegistry.async_get_device))
         self.assertTrue(callable(ConfigEntry.async_create_background_task))
 
     async def test_mqtt_availability_timeout_does_not_cancel_shared_future(self):
         """Preserve the 2026.12 fix for multiple MQTT availability waiters."""
+        version = tuple(
+            int(re.match(r"\d+", part).group())
+            for part in ha_const.__version__.split(".")[:3]
+        )
+        if version < (2026, 12, 1):
+            self.skipTest("Home Assistant does not yet provide the 2026.12 MQTT timeout fix")
 
         class FakeEntry:
-            state = ConfigEntryState.LOADED
+            state = ConfigEntryState.SETUP_RETRY
 
         class FakeConfigEntries:
             def async_has_entries(self, *_args, **_kwargs):

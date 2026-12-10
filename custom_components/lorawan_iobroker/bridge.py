@@ -276,7 +276,7 @@ class BridgeRuntime:
             unsubscribe = mqtt.async_subscribe(
                 self.hass,
                 data_from_iob_topic(self.source),
-                lambda msg: _handle_command(self.hass, self.source, msg.payload),
+                lambda msg: self._handle_command_message(msg.payload),
             )
             if isawaitable(unsubscribe):
                 unsubscribe = await unsubscribe
@@ -295,6 +295,12 @@ class BridgeRuntime:
             )
         finally:
             self._subscription_in_progress = False
+
+    def _handle_command_message(self, payload: str) -> None:
+        """Forward an MQTT command while respecting the runtime lifecycle."""
+        if self._stopped:
+            return
+        _handle_command(self.hass, self.source, payload, self)
 
     def _schedule_notification_trigger(self) -> None:
         if self._stopped or self._notification_unsubscribe is not None:
@@ -940,17 +946,33 @@ def _capabilities(domain: str, state: State) -> dict[str, Any]:
     return capabilities
 
 
-def _handle_command(hass: HomeAssistant, source: SourceConfig, payload: str) -> None:
+def _handle_command(
+    hass: HomeAssistant,
+    source: SourceConfig,
+    payload: str,
+    runtime: BridgeRuntime | None = None,
+) -> None:
     LOGGER.debug("Received ioBroker LoRaWAN command on %s: %s", data_from_iob_topic(source), payload)
     try:
         data = json.loads(payload)
     except (TypeError, ValueError) as err:
         LOGGER.warning("Ignoring invalid ioBroker LoRaWAN JSON payload: %s", err)
         return
-    hass.async_create_task(
-        _async_handle_command_safe(hass, source, data),
-        name="ioBroker LoRaWAN command",
-    )
+
+    def schedule_command() -> None:
+        if runtime is not None and runtime._stopped:
+            return
+        command = _async_handle_command_safe(hass, source, data)
+        try:
+            hass.async_create_task(command, name="ioBroker LoRaWAN command")
+        except Exception:  # noqa: BLE001 - close the coroutine on shutdown races.
+            command.close()
+            LOGGER.debug("Could not schedule ioBroker LoRaWAN command", exc_info=True)
+
+    try:
+        hass.loop.call_soon_threadsafe(schedule_command)
+    except RuntimeError:
+        LOGGER.debug("Could not schedule ioBroker LoRaWAN command: event loop is closed")
 
 
 async def _async_handle_command_safe(

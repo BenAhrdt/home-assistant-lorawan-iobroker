@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.2.5] - 2026-12-10
+
+### Fixed
+
+- Scheduled incoming MQTT commands on Home Assistant's event loop instead of
+  calling `hass.async_create_task()` from the MQTT worker thread.
+- Prevented command coroutines from being left unawaited during shutdown or
+  event-loop scheduling failures.
+
 ## [0.2.4] - 2026-12-09
 
 ### Fixed
@@ -99,6 +108,7 @@ All notable changes to this project are documented in this file.
 
 - Initial release of the ioBroker LoRaWAN Bridge integration for Home Assistant.
 
+[0.2.5]: https://github.com/BenAhrdt/home-assistant-lorawan-iobroker/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/BenAhrdt/home-assistant-lorawan-iobroker/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/BenAhrdt/home-assistant-lorawan-iobroker/compare/v0.2.2...v0.2.3
 [0.2.0]: https://github.com/BenAhrdt/home-assistant-lorawan-iobroker/compare/v0.1.4...v0.2.0

@@ -9,6 +9,7 @@ import ast
 import asyncio
 import json
 import logging
+import threading
 from collections import deque
 from pathlib import Path
 from types import SimpleNamespace
@@ -34,6 +35,8 @@ def load_runtime():
         "_PendingStateUpdate",
         "BridgeRuntime",
         "data_to_iob_topic",
+        "data_from_iob_topic",
+        "_handle_command",
         "_publish_entity_payload",
     }
     for node in tree.body:
@@ -58,6 +61,7 @@ def load_runtime():
         "_mqtt_client_connected": lambda hass: hass.connected,
         "source_from_entry": lambda entry: entry.source,
         "data_to_iob_topic": lambda source: f"{source.topic_prefix}/lorawan_1_bridge_datatoiob/set",
+        "data_from_iob_topic": lambda source: f"{source.topic_prefix}/lorawan_1_bridge_iobtodata",
         "_state_matches_label": lambda *args: True,
     }
     exec(
@@ -277,6 +281,54 @@ class BridgeRuntimeTests(unittest.IsolatedAsyncioTestCase):
             "discovery": True,
         })
         self.assertEqual(calls[0][2], {"qos": 0, "retain": False})
+
+    async def test_mqtt_command_from_worker_thread_is_scheduled_on_event_loop(self):
+        handled = []
+
+        async def handle_command(_hass, _source, payload):
+            handled.append(payload)
+
+        self.ns["_async_handle_command_safe"] = handle_command
+
+        class FakeHass:
+            def __init__(self):
+                self.loop = asyncio.get_running_loop()
+                self.loop_thread = threading.get_ident()
+                self.created = []
+
+            def async_create_task(self, coroutine, *, name):
+                self.assert_on_loop_thread()
+                task = asyncio.create_task(coroutine, name=name)
+                self.created.append(task)
+                return task
+
+            def assert_on_loop_thread(self):
+                if threading.get_ident() != self.loop_thread:
+                    raise AssertionError("task creation crossed the event-loop thread")
+
+        hass = FakeHass()
+        source = SimpleNamespace(source="LoRaWAN.1", topic_prefix="lorawan_1/lorawan_1")
+        errors = []
+
+        def invoke_from_mqtt_thread():
+            try:
+                self.ns["_handle_command"](
+                    hass,
+                    source,
+                    json.dumps({"switch.example": "on"}),
+                )
+            except BaseException as err:  # pragma: no cover - asserted below.
+                errors.append(err)
+
+        worker = threading.Thread(target=invoke_from_mqtt_thread)
+        worker.start()
+        while worker.is_alive():
+            await asyncio.sleep(0)
+        worker.join()
+        self.assertEqual(errors, [])
+        await self._wait_until(lambda: len(hass.created) == 1)
+        await asyncio.gather(*hass.created)
+        self.assertEqual(handled, [{"switch.example": "on"}])
 
 
 if __name__ == "__main__":
